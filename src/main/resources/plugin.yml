@@ -1,0 +1,22 @@
+name: AFKZone
+main: pl.afkzone.AfkPlugin
+version: 1.0.0
+api-version: '1.21'
+softdepend: [Vault, LuckPerms]
+description: Strefa AFK z GUI, nagrodami i bossbarami
+commands:
+  afk:
+    description: Otwiera menu strefy AFK
+    aliases: [strefaafk]
+  afkadmin:
+    description: Administracja strefy AFK
+    aliases: [afka]
+permissions:
+  afkzone.use:
+    default: true
+  afkzone.admin:
+    description: Komendy administracyjne /afkadmin
+    default: op
+  afkzone.bypass:
+    description: Pozwala uzywac dowolnych komend w strefie AFK
+    default: false

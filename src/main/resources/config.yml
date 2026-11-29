@@ -1,0 +1,149 @@
+# ============ AFKZone ============
+prefix: "&c&lAFK &8▏ &7"
+
+# Gracz jest "w strefie AFK", jesli jest w swiecie ustawionego spawnu
+# i w odleglosci max tylu blokow od ktoregos spawnu.
+zone-radius: 100
+
+# Komendy dozwolone w strefie AFK (bez /).
+# Permisja afkzone.bypass omija blokade.
+allowed-commands:
+  - spawn
+
+messages:
+  blocked-command: "Na strefie AFK możesz używać tylko komendy &f/spawn&7!"
+  no-spawns: "&cStrefa AFK nie jest jeszcze ustawiona!"
+  teleported: "&aPrzeniesiono na strefę AFK!"
+  reward-money: "&aOtrzymałeś &2+{amount}$ &aza bycie na strefie AFK!"
+  reward-key: "&aWylosowałeś &e1x klucz do skrzynki AFK&a!"
+
+# Komenda dawania klucza (wykonywana z konsoli). %player% = nick
+key-command: "getcase give %player% afk 1"
+
+# Co ile sekund: nagroda podstawowa (Vault) / losowanie klucza
+reward-interval: 300
+key-interval: 1800
+
+# Bonus rangi (flaga bonus: true): co key-interval szansa na klucz
+# nawet gdy gracz NIE jest w strefie (w %)
+bonus-chance: 10.0
+
+# Rangi = grupy LuckPerms (permisja group.<nazwa>).
+# Kolejnosc: od najnizszej do najwyzszej. Sprawdzane od gory listy.
+# gui: true -> pokazuje sie w menu informacji (max 5 miesci sie w rzedzie)
+ranks:
+  default:
+    name: "GRACZ"
+    color: "&f"
+    group: "default"
+    money: 3.39
+    chance: 30.0
+    icon: LEATHER_BOOTS
+    gui: true
+    bonus: false
+  vip:
+    name: "VIP"
+    color: "&e"
+    group: "vip"
+    money: 6.78
+    chance: 40.0
+    icon: IRON_BOOTS
+    gui: true
+    bonus: false
+  svip:
+    name: "SVIP"
+    color: "&6"
+    group: "svip"
+    money: 13.56
+    chance: 50.0
+    icon: GOLDEN_BOOTS
+    gui: true
+    bonus: false
+  mvip:
+    name: "MVIP"
+    color: "&5"
+    group: "mvip"
+    money: 16.95
+    chance: 70.0
+    icon: DIAMOND_BOOTS
+    gui: true
+    bonus: false
+  fire:
+    name: "FIRE"
+    color: "&c"
+    group: "fire"
+    money: 20.34
+    chance: 75.0
+    icon: NETHERITE_BOOTS
+    gui: true
+    bonus: true
+  # --- rangi administracyjne: takie same nagrody jak FIRE ---
+  helper:
+    name: "HELPER"
+    color: "&a"
+    group: "helper"
+    money: 20.34
+    chance: 75.0
+    icon: NETHERITE_BOOTS
+    gui: false
+    bonus: true
+  chatmod:
+    name: "CHATMOD"
+    color: "&2"
+    group: "chatmod"
+    money: 20.34
+    chance: 75.0
+    icon: NETHERITE_BOOTS
+    gui: false
+    bonus: true
+  moderator:
+    name: "MODERATOR"
+    color: "&9"
+    group: "moderator"
+    money: 20.34
+    chance: 75.0
+    icon: NETHERITE_BOOTS
+    gui: false
+    bonus: true
+  admin:
+    name: "ADMIN"
+    color: "&c"
+    group: "admin"
+    money: 20.34
+    chance: 75.0
+    icon: NETHERITE_BOOTS
+    gui: false
+    bonus: true
+  headadmin:
+    name: "HEADADMIN"
+    color: "&4"
+    group: "headadmin"
+    money: 20.34
+    chance: 75.0
+    icon: NETHERITE_BOOTS
+    gui: false
+    bonus: true
+  ceo:
+    name: "CEO"
+    color: "&4&l"
+    group: "ceo"
+    money: 20.34
+    chance: 75.0
+    icon: NETHERITE_BOOTS
+    gui: false
+    bonus: true
+
+# Bossbary w strefie AFK. Placeholdery: {time} {percent} {chance}
+# color: BLUE GREEN PINK PURPLE RED WHITE YELLOW
+# style: SOLID SEGMENTED_6 SEGMENTED_10 SEGMENTED_12 SEGMENTED_20
+bossbars:
+  reward:
+    enabled: true
+    title: "&a⌚ &8| &fPodstawową nagrodę dostaniesz za &a{time} &a({percent}%)"
+    color: GREEN
+    style: SOLID
+  key:
+    enabled: true
+    title: "&6⌚ &8| &fLosowanie &6klucza &fza &e{time} &fz szansą wylosowania &e{chance}% &e({percent}%)"
+    color: YELLOW
+    style: SOLID
