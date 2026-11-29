@@ -19,6 +19,11 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.event.player.PlayerCommandPreprocessEvent;
+import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.block.Action;
+import org.bukkit.inventory.EquipmentSlot;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.World;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.plugin.RegisteredServiceProvider;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -36,6 +41,11 @@ public class AfkPlugin extends JavaPlugin implements Listener, TabExecutor {
     private final Random random = new Random();
 
     private File spawnsFile;
+    private File zoneFile;
+    private final Map<UUID, Location[]> selections = new HashMap<>();
+    private World zoneWorld;
+    private int[] zoneMin, zoneMax;
+    private static final String WAND_NAME = "&6&lRóżdżka strefy AFK";
     private Economy economy;
 
     @Override
@@ -69,6 +79,7 @@ public class AfkPlugin extends JavaPlugin implements Listener, TabExecutor {
         reloadConfig();
         loadRanks();
         loadSpawns();
+        loadZone();
     }
 
     public List<Rank> getRanks() {
@@ -108,6 +119,38 @@ public class AfkPlugin extends JavaPlugin implements Listener, TabExecutor {
         }
     }
 
+    private void loadZone() {
+        zoneWorld = null;
+        zoneMin = null;
+        zoneMax = null;
+        zoneFile = new File(getDataFolder(), "zone.yml");
+        if (!zoneFile.exists()) return;
+        YamlConfiguration cfg = YamlConfiguration.loadConfiguration(zoneFile);
+        World w = Bukkit.getWorld(cfg.getString("world", ""));
+        if (w == null) return;
+        zoneWorld = w;
+        zoneMin = new int[]{cfg.getInt("min.x"), cfg.getInt("min.y"), cfg.getInt("min.z")};
+        zoneMax = new int[]{cfg.getInt("max.x"), cfg.getInt("max.y"), cfg.getInt("max.z")};
+    }
+
+    private void saveZone(Location a, Location b) {
+        YamlConfiguration cfg = new YamlConfiguration();
+        cfg.set("world", a.getWorld().getName());
+        cfg.set("min.x", Math.min(a.getBlockX(), b.getBlockX()));
+        cfg.set("min.y", Math.min(a.getBlockY(), b.getBlockY()));
+        cfg.set("min.z", Math.min(a.getBlockZ(), b.getBlockZ()));
+        cfg.set("max.x", Math.max(a.getBlockX(), b.getBlockX()));
+        cfg.set("max.y", Math.max(a.getBlockY(), b.getBlockY()));
+        cfg.set("max.z", Math.max(a.getBlockZ(), b.getBlockZ()));
+        try {
+            getDataFolder().mkdirs();
+            cfg.save(zoneFile);
+        } catch (IOException ex) {
+            getLogger().warning("Nie udalo sie zapisac zone.yml: " + ex.getMessage());
+        }
+        loadZone();
+    }
+
     private void saveSpawns() {
         YamlConfiguration cfg = new YamlConfiguration();
         for (Map.Entry<String, Location> e : spawns.entrySet()) cfg.set(e.getKey(), e.getValue());
@@ -141,6 +184,14 @@ public class AfkPlugin extends JavaPlugin implements Listener, TabExecutor {
     }
 
     public boolean isInZone(Player p) {
+        if (zoneWorld != null) {
+            Location l = p.getLocation();
+            if (!zoneWorld.equals(l.getWorld())) return false;
+            int x = l.getBlockX(), y = l.getBlockY(), z = l.getBlockZ();
+            return x >= zoneMin[0] && x <= zoneMax[0]
+                    && y >= zoneMin[1] && y <= zoneMax[1]
+                    && z >= zoneMin[2] && z <= zoneMax[2];
+        }
         double radius = getConfig().getDouble("zone-radius", 100);
         double r2 = radius * radius;
         Location pl = p.getLocation();
@@ -323,6 +374,27 @@ public class AfkPlugin extends JavaPlugin implements Listener, TabExecutor {
     }
 
     @EventHandler
+    public void onWand(PlayerInteractEvent e) {
+        if (e.getHand() != EquipmentSlot.HAND || e.getClickedBlock() == null) return;
+        Player p = e.getPlayer();
+        ItemStack it = e.getItem();
+        if (it == null || it.getType() != Material.GOLDEN_AXE || !it.hasItemMeta()
+                || !it.getItemMeta().hasDisplayName()
+                || !it.getItemMeta().getDisplayName().equals("§r" + Gui.c(WAND_NAME))) return;
+        if (!p.hasPermission("afkzone.admin")) return;
+        e.setCancelled(true);
+        Location[] sel = selections.computeIfAbsent(p.getUniqueId(), k -> new Location[2]);
+        Location l = e.getClickedBlock().getLocation();
+        if (e.getAction() == Action.LEFT_CLICK_BLOCK) {
+            sel[0] = l;
+            p.sendMessage(prefix() + Gui.c("&aPunkt 1: &f" + l.getBlockX() + ", " + l.getBlockY() + ", " + l.getBlockZ()));
+        } else if (e.getAction() == Action.RIGHT_CLICK_BLOCK) {
+            sel[1] = l;
+            p.sendMessage(prefix() + Gui.c("&aPunkt 2: &f" + l.getBlockX() + ", " + l.getBlockY() + ", " + l.getBlockZ()));
+        }
+    }
+
+    @EventHandler
     public void onDrag(InventoryDragEvent e) {
         if (e.getView().getTopInventory().getHolder() instanceof GuiHolder) e.setCancelled(true);
     }
@@ -409,6 +481,46 @@ public class AfkPlugin extends JavaPlugin implements Listener, TabExecutor {
                 }
                 p.teleport(spawns.get(args[1]));
             }
+            case "wand" -> {
+                if (!(sender instanceof Player p)) {
+                    sender.sendMessage("Tylko dla graczy.");
+                    return true;
+                }
+                p.getInventory().addItem(Gui.item(Material.GOLDEN_AXE, WAND_NAME, List.of(
+                        "&7LPM &8- &fpunkt 1", "&7PPM &8- &fpunkt 2")));
+                sender.sendMessage(prefix() + Gui.c("&aOtrzymałeś różdżkę. Zaznacz 2 rogi, potem &f/afkadmin setzone&a."));
+            }
+            case "pos1", "pos2" -> {
+                if (!(sender instanceof Player p)) {
+                    sender.sendMessage("Tylko dla graczy.");
+                    return true;
+                }
+                Location[] sel = selections.computeIfAbsent(p.getUniqueId(), k -> new Location[2]);
+                sel[args[0].equalsIgnoreCase("pos1") ? 0 : 1] = p.getLocation().getBlock().getLocation();
+                sender.sendMessage(prefix() + Gui.c("&aUstawiono &f" + args[0].toLowerCase() + "&a na Twojej pozycji."));
+            }
+            case "setzone" -> {
+                if (!(sender instanceof Player p)) {
+                    sender.sendMessage("Tylko dla graczy.");
+                    return true;
+                }
+                Location[] sel = selections.get(p.getUniqueId());
+                if (sel == null || sel[0] == null || sel[1] == null) {
+                    sender.sendMessage(prefix() + Gui.c("&cNajpierw zaznacz 2 punkty (&f/afkadmin wand &club &f/afkadmin pos1, pos2&c)."));
+                    return true;
+                }
+                if (!Objects.equals(sel[0].getWorld(), sel[1].getWorld())) {
+                    sender.sendMessage(prefix() + Gui.c("&cPunkty muszą być w tym samym świecie."));
+                    return true;
+                }
+                saveZone(sel[0], sel[1]);
+                sender.sendMessage(prefix() + Gui.c("&aObszar strefy AFK został zapisany!"));
+            }
+            case "delzone" -> {
+                if (zoneFile != null && zoneFile.exists()) zoneFile.delete();
+                loadZone();
+                sender.sendMessage(prefix() + Gui.c("&aUsunięto obszar strefy (wraca promień z configu)."));
+            }
             case "reload" -> {
                 loadAll();
                 sender.sendMessage(prefix() + Gui.c("&aPrzeładowano konfigurację."));
@@ -424,6 +536,10 @@ public class AfkPlugin extends JavaPlugin implements Listener, TabExecutor {
         s.sendMessage(Gui.c("&e/afkadmin delspawn <nazwa> &7- usuń spawn"));
         s.sendMessage(Gui.c("&e/afkadmin list &7- lista spawnów"));
         s.sendMessage(Gui.c("&e/afkadmin tp <nazwa> &7- teleport do spawnu"));
+        s.sendMessage(Gui.c("&e/afkadmin wand &7- różdżka do zaznaczania obszaru (LPM/PPM)"));
+        s.sendMessage(Gui.c("&e/afkadmin pos1 | pos2 &7- zaznacz punkt swoją pozycją"));
+        s.sendMessage(Gui.c("&e/afkadmin setzone &7- zapisz zaznaczony obszar strefy"));
+        s.sendMessage(Gui.c("&e/afkadmin delzone &7- usuń obszar strefy"));
         s.sendMessage(Gui.c("&e/afkadmin reload &7- przeładuj config"));
     }
 
@@ -433,7 +549,7 @@ public class AfkPlugin extends JavaPlugin implements Listener, TabExecutor {
             return Collections.emptyList();
         }
         if (args.length == 1) {
-            return filter(List.of("setspawn", "delspawn", "list", "tp", "reload"), args[0]);
+            return filter(List.of("setspawn", "delspawn", "list", "tp", "wand", "pos1", "pos2", "setzone", "delzone", "reload"), args[0]);
         }
         if (args.length == 2 && (args[0].equalsIgnoreCase("delspawn") || args[0].equalsIgnoreCase("tp"))) {
             return filter(new ArrayList<>(spawns.keySet()), args[1]);
